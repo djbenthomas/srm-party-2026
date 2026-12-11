@@ -64,7 +64,11 @@ section{padding:clamp(64px,9vw,120px) 22px}
 .vwrap.playing::after{opacity:0}
 .vposter{width:100%;height:100%;object-fit:cover;transition:transform .7s ease,filter .7s ease;filter:saturate(.9)}
 .vwrap:hover .vposter{transform:scale(1.03);filter:saturate(1.02)}
-.vwrap video{width:100%;height:100%;object-fit:cover;background:#000}
+.vwrap video{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;background:#000}
+.vwrap.playing .vposter{visibility:hidden}
+.vclose{position:absolute;right:10px;top:10px;z-index:5;width:38px;height:38px;border-radius:50%;border:1px solid rgba(242,236,225,.38);background:rgba(12,12,14,.66);color:var(--ivory);cursor:pointer;font-size:.9rem;line-height:1;display:none;place-items:center;backdrop-filter:blur(4px)}
+.vwrap.playing .vclose{display:grid}
+.vclose:hover{background:rgba(194,160,106,.32);border-color:var(--brass)}
 .vplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:74px;height:74px;border-radius:50%;border:1px solid rgba(242,236,225,.55);background:rgba(12,12,14,.3);backdrop-filter:blur(4px);cursor:pointer;transition:transform .35s ease,border-color .35s,background .35s;z-index:2}
 .vplay span{position:absolute;left:50%;top:50%;transform:translate(-38%,-50%);width:0;height:0;border-left:16px solid var(--ivory);border-top:10px solid transparent;border-bottom:10px solid transparent}
 .vplay:hover{transform:translate(-50%,-50%) scale(1.08);border-color:var(--brass);background:rgba(194,160,106,.18)}
@@ -133,37 +137,6 @@ footer a{color:var(--brass);text-decoration:none}
   <p class="scroll">Scroll</p>
 </header>
 
-<section class="films">
-  <div class="wrap">
-    <div class="sechead">
-      <h2>The Night, <em>in Motion</em></h2>
-      <p>Three short films from the booth — tap to play.</p>
-      <div class="rule"><i></i><b></b><i></i></div>
-    </div>
-    <div class="vgrid">
-        <figure class="vcard">
-          <div class="vwrap" data-src="media/video/IMG_4687.mp4">
-            <img src="media/video/IMG_4687.jpg" alt="Video still" class="vposter">
-            <button class="vplay" aria-label="Play video"><span></span></button>
-          </div>
-        </figure>
-        <figure class="vcard">
-          <div class="vwrap" data-src="media/video/IMG_4688.mp4">
-            <img src="media/video/IMG_4688.jpg" alt="Video still" class="vposter">
-            <button class="vplay" aria-label="Play video"><span></span></button>
-          </div>
-        </figure>
-        <figure class="vcard">
-          <div class="vwrap" data-src="media/video/IMG_4689.mp4">
-            <img src="media/video/IMG_4689.jpg" alt="Video still" class="vposter">
-            <button class="vplay" aria-label="Play video"><span></span></button>
-          </div>
-        </figure>
-    </div>
-    <p class="vnote">Photographs are yours to keep — the films are here to watch.</p>
-  </div>
-</section>
-
 <section class="gallery">
   <div class="wrap">
     <div class="sechead">
@@ -206,6 +179,37 @@ footer a{color:var(--brass);text-decoration:none}
         <button class="tile" data-full="strips/20261210200530.jpg" aria-label="Open photo 32 of 33"><img src="strips-thumbs/20261210200530.jpg" alt="Photo booth strip 32" loading="lazy" width="420" height="1300"></button>
         <button class="tile" data-full="strips/20261210202156.jpg" aria-label="Open photo 33 of 33"><img src="strips-thumbs/20261210202156.jpg" alt="Photo booth strip 33" loading="lazy" width="420" height="1300"></button>
     </div>
+  </div>
+</section>
+
+<section class="films">
+  <div class="wrap">
+    <div class="sechead">
+      <h2>The Night, <em>in Motion</em></h2>
+      <p>Three short films from the booth — tap to play, ✕ to stop.</p>
+      <div class="rule"><i></i><b></b><i></i></div>
+    </div>
+    <div class="vgrid">
+        <figure class="vcard">
+          <div class="vwrap" data-src="media/video/IMG_4687.mp4">
+            <img src="media/video/IMG_4687.jpg" alt="Video still" class="vposter">
+            <button class="vplay" aria-label="Play video"><span></span></button>
+          </div>
+        </figure>
+        <figure class="vcard">
+          <div class="vwrap" data-src="media/video/IMG_4688.mp4">
+            <img src="media/video/IMG_4688.jpg" alt="Video still" class="vposter">
+            <button class="vplay" aria-label="Play video"><span></span></button>
+          </div>
+        </figure>
+        <figure class="vcard">
+          <div class="vwrap" data-src="media/video/IMG_4689.mp4">
+            <img src="media/video/IMG_4689.jpg" alt="Video still" class="vposter">
+            <button class="vplay" aria-label="Play video"><span></span></button>
+          </div>
+        </figure>
+    </div>
+    <p class="vnote">Photographs are yours to keep — the films are here to watch.</p>
   </div>
 </section>
 
@@ -281,21 +285,38 @@ footer a{color:var(--brass);text-decoration:none}
     if(Math.abs(dx) > 55) show(idx + (dx < 0 ? 1 : -1));
   }, {passive:true});
 
-  /* video: click to play, no download affordances */
+  /* video: click to play, visible controls, and a real stop button */
   Array.prototype.forEach.call(document.querySelectorAll('.vwrap'), function(w){
-    function play(){
-      if(w.dataset.loaded) return;
-      var v = document.createElement('video');
+    var v = null;
+    function stop(e){
+      if(e){ e.preventDefault(); e.stopPropagation(); }
+      if(v){ v.pause(); v.removeAttribute('src'); v.load(); v.remove(); v = null; }
+      var x = w.querySelector('.vclose');
+      if(x) x.remove();
+      w.classList.remove('playing');
+    }
+    function play(e){
+      if(e){ e.stopPropagation(); }
+      if(v) return;
+      v = document.createElement('video');
       v.src = w.dataset.src;
       v.controls = true;
       v.playsInline = true;
       v.setAttribute('controlsList', 'nodownload noplaybackrate');
       v.setAttribute('disablePictureInPicture', '');
       v.setAttribute('preload', 'auto');
-      v.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+      v.addEventListener('contextmenu', function(ev){ ev.preventDefault(); });
+      v.addEventListener('click', function(ev){ ev.stopPropagation(); });
+      v.addEventListener('ended', function(){ stop(); });
       w.appendChild(v);
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'vclose';
+      x.setAttribute('aria-label', 'Stop video');
+      x.textContent = '✕';
+      x.addEventListener('click', stop);
+      w.appendChild(x);
       w.classList.add('playing');
-      w.dataset.loaded = '1';
       v.play();
     }
     w.addEventListener('click', play);
